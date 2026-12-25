@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>Godot 拆解课 · 离线课程平台</title>
+<style>
+  /* ============ 设计变量 ============ */
+  :root{
+    --radius: .5rem;
+    --sidebar-w: 306px;
+    --fs: 1;
+    --mono: "SFMono-Regular", ui-monospace, "JetBrains Mono", Menlo, Consolas, "Courier New", monospace;
+
+    --bg:#ffffff;
+    --bg-soft:#f6f9f8;
+    --surface:#ffffff;
+    --surface-2:#eef4f2;
+    --text:#0d1b18;
+    --text-soft:#33443f;
+    --muted:#63746f;
+    --border:#e2e9e6;
+    --border-strong:#cbd6d2;
+    --primary:#0f7c6b;
+    --primary-soft:#e3f4ef;
+    --on-primary:#ffffff;
+    --mark:#ffe9a8;
+    --mark-text:#3a2c00;
+    --shadow:0 20px 44px -26px rgba(8,30,26,.45);
+
+    --code-bg:#f7faf9;
+    --code-head:#eef4f2;
+    --code-border:#e0e8e5;
+    --code-text:#16302a;
+    --code-muted:#6b7d78;
+    --code-ln:#a8b6b2;
+    --tok-kw:#0b6b5f;
+    --tok-str:#a04b1c;
+    --tok-num:#a33a2c;
+    --tok-com:#758682;
+    --tok-fn:#3f51b5;
+    --tok-type:#8a5a00;
+  }
+  html[data-theme="dark"]{
+    --bg:#0e1114;
+    --bg-soft:#0a0d0f;
+    --surface:#12181b;
+    --surface-2:#1a2225;
+    --text:#e8efed;
+    --text-soft:#c2cecb;
+    --muted:#8b9c97;
+    --border:#1f2a2d;
+    --border-strong:#2c393c;
+    --primary:#3dd4b4;
+    --primary-soft:#13322c;
+    --on-primary:#06120f;
+    --mark:#3d3a17;
+    --mark-text:#ffe9a8;
+    --shadow:0 24px 50px -28px rgba(0,0,0,.85);
+
+    --code-bg:#0b1113;
+    --code-head:#101a1c;
+    --code-border:#1e2b2e;
+    --code-text:#d5e3e0;
+    --code-muted:#849692;
+    --code-ln:#41514e;
+    --tok-kw:#5fd6bc;
+    --tok-str:#e3a273;
+    --tok-num:#f08f76;
+    --tok-com:#6f8a84;
+    --tok-fn:#9ab4ff;
+    --tok-type:#e6c07b;
+  }
+
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit}
+  :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  ::selection{background:var(--mark);color:var(--mark-text)}
+
+  /* 滚动条 */
+  *{scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+  *::-webkit-scrollbar{width:9px;height:9px}
+  *::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+  *::-webkit-scrollbar-track{background:transparent}
+
+  /* ============ 布局 ============ */
+  .app{display:flex;min-height:100dvh}
+
+  /* ============ 侧边栏 ============ */
+  .sidebar{
+    width:var(--sidebar-w);flex:0 0 var(--sidebar-w);height:100dvh;position:sticky;top:0;
+    display:flex;flex-direction:column;background:var(--bg-soft);border-right:1px solid var(--border);
+  }
+  .sidebar-head{display:flex;align-items:center;gap:11px;padding:18px 16px 14px}
+  .brand-mark{
+    width:34px;height:34px;border-radius:10px;flex:0 0 auto;display:grid;place-items:center;
+    background:linear-gradient(150deg,var(--primary),#08574c);color:#fff;font-size:12px;font-weight:800;letter-spacing:.04em;
+  }
+  .brand-text{min-width:0}
+  .brand-title{font-size:14.5px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+  .brand-sub{font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.06em}
+  .sidebar-close{display:none}
+
+  .tree{flex:1;min-height:0;overflow-y:auto;padding:2px 10px 14px}
+  .stage-btn{
+    width:100%;display:flex;align-items:center;gap:7px;padding:10px 8px;margin-top:4px;
+    background:none;border:0;cursor:pointer;border-radius:8px;
+    color:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    transition:background-color .18s ease-out,color .18s ease-out;
+  }
+  .stage-btn:hover{background:var(--surface-2);color:var(--text)}
+  .stage-name{flex:1;text-align:left}
+  .stage-count{font-size:11px;letter-spacing:0;color:var(--muted);font-variant-numeric:tabular-nums}
+
+  .chev{width:12px;height:12px;flex:0 0 auto;color:var(--muted);transition:transform .18s ease-out}
+  .chev.open{transform:rotate(90deg)}
+
+  .series{padding:1px 0 4px}
+  .series-btn{
+    width:100%;display:block;text-align:left;padding:8px;border:0;background:none;cursor:pointer;
+    border-radius:8px;color:var(--text);transition:background-color .18s ease-out;
+  }
+  .series-btn:hover{background:var(--surface-2)}
+  .series-top{display:flex;align-items:center;gap:7px}
+  .series-name{flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .series-count{
+    flex:0 0 auto;font-size:10.5px;color:var(--muted);background:var(--surface-2);
+    border-radius:999px;padding:1px 7px;font-variant-numeric:tabular-nums;
+  }
+  .series-bar{display:block;height:3px;border-radius:999px;background:var(--border);margin-top:7px;overflow:hidden}
+  .series-bar>i{display:block;height:100%;background:var(--primary);border-radius:999px;transition:width .3s ease-out}
+
+  .lesson-list{padding:2px 0 4px 8px;margin-left:6px;border-left:1px solid var(--border)}
+  .lesson{
+    display:flex;align-items:center;gap:9px;min-height:36px;padding:7px 8px 7px 10px;margin:1px 0;
+    border-radius:7px;text-decoration:none;color:var(--text-soft);font-size:13px;position:relative;
+    transition:background-color .16s ease-out,color .16s ease-out;
+  }
+  .lesson:hover{background:var(--surface-2);color:var(--text)}
+  .lesson .no{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:16px}
+  .lesson .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lesson .tick{flex:0 0 auto;color:var(--primary);display:inline-flex}
+  .lesson.is-active{background:var(--primary-soft);color:var(--primary);font-weight:600}
+  .lesson.is-active::before{
+    content:"";position:absolute;left:2px;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--primary);
+  }
+  .lesson.is-done{color:var(--muted)}
+  .lesson.is-done .t{opacity:.8}
+
+  .sidebar-foot{border-top:1px solid var(--border);padding:13px 16px;display:flex;align-items:center;gap:12px}
+  .ring-wrap{position:relative;width:44px;height:44px;flex:0 0 auto;display:grid;place-items:center}
+  .ring{width:44px;height:44px;display:block}
+  .ring-track{stroke:var(--border)}
+  .ring-fill{stroke:var(--primary);stroke-dasharray:113.1;stroke-dashoffset:113.1;transition:stroke-dashoffset .45s ease-out}
+  .ring-num{position:absolute;font-size:10px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+  .foot-text{min-width:0;font-size:12px;color:var(--muted);line-height:1.5}
+  .foot-text b{color:var(--text);font-variant-numeric:tabular-nums}
+
+  /* ============ 顶栏 ============ */
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{
+    position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;
+    padding:10px 20px;background:var(--bg);border-bottom:1px solid var(--border);
+  }
+  .icon-btn{
+    width:40px;height:40px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+    border:1px solid var(--border);background:var(--surface);border-radius:9px;color:var(--text-soft);
+    cursor:pointer;transition:background-color .16s ease-out,color .16s ease-out,border-color .16s ease-out;
+  }
+  .icon-btn:hover{background:var(--surface-2);color:var(--text);border-color:var(--border-strong)}
+  .menu-btn{display:none}
+
+  .search-wrap{position:relative;flex:1;max-width:540px}
+  .search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;display:flex}
+  .search{
+    width:100%;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);
+    color:var(--text);padding:0 46px 0 36px;font-size:14px;font-family:inherit;
+    transition:border-color .16s ease-out,background-color .16s ease-out;
+  }
+  .search::placeholder{color:var(--muted)}
+  .search:focus{outline:none;border-color:var(--primary);background:var(--surface)}
+  .search-kbd{
+    position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted);
+    border:1px solid var(--border);border-radius:5px;padding:1px 6px;background:var(--surface);pointer-events:none;
+  }
+  .search-panel{
+    position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:40;background:var(--surface);
+    border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);
+    max-height:min(62vh,430px);overflow-y:auto;padding:6px;
+  }
+  .search-panel[hidden]{display:none}
+  .sr-item{
+    display:block;width:100%;text-align:left;padding:9px 10px;border:0;background:none;border-radius:8px;
+    cursor:pointer;color:var(--text);font-size:13.5px;line-height:1.45;transition:background-color .14s ease-out;
+  }
+  .sr-item:hover,.sr-item.is-cursor{background:var(--primary-soft)}
+  .sr-title{font-weight:600;display:flex;gap:8px;align-items:baseline}
+  .sr-id{font-size:10.5px;color:var(--muted);font-family:var(--mono);flex:0 0 auto}
+  .sr-meta{font-size:11.5px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sr-empty{padding:16px 12px;font-size:13px;color:var(--muted);text-align:center}
+  mark{background:var(--mark);color:var(--mark-text);border-radius:3px;padding:0 2px}
+
+  .tool-group{display:flex;align-items:center;gap:2px;border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:2px}
+  .tool-btn{
+    width:32px;height:34px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:7px;
+    background:none;color:var(--text-soft);cursor:pointer;font-size:13px;font-weight:600;
+    transition:background-color .16s ease-out,color .16s ease-out;
+  }
+  .tool-btn:hover:not(:disabled){background:var(--surface-2);color:var(--text)}
+  .tool-btn:disabled{opacity:.38;cursor:not-allowed}
+  .tool-label{font-size:11.5px;color:var(--muted);min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+  .spacer{flex:1}
+
+  /* ============ 正文 ============ */
+  .doc-scroll{flex:1;padding:26px 20px 70px}
+  .doc{width:100%;max-width:860px;margin:0 auto}
+
+  .doc-head{
+    position:relative;isolation:isolate;overflow:hidden;padding:26px 28px 22px;margin-bottom:30px;
+    border:1px solid var(--border);border-radius:14px;background:var(--surface);
+  }
+  .doc-head::after{
+    content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+    background:radial-gradient(560px 190px at 88% -30%,var(--primary-soft),transparent 72%);
+  }
+  .head-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+    background:var(--primary-soft);color:var(--primary);font-size:11.5px;font-weight:700;letter-spacing:.02em;
+  }
+  .head-no{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .head-dot{width:3px;height:3px;border-radius:50%;background:var(--border-strong)}
+  .head-series{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .doc-title{margin:12px 0 0;font-size:clamp(23px,3.4vw,31px);line-height:1.28;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+  .doc-summary{margin:10px 0 0;font-size:14.5px;line-height:1.75;color:var(--muted);max-width:62ch;text-wrap:pretty}
+  .head-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:18px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+  .tag{font-size:11.5px;color:var(--text-soft);background:var(--surface-2);border-radius:6px;padding:3px 8px}
+  .head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .upd{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .btn-done{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 16px;
+    border-radius:9px;border:1px solid var(--border-strong);background:transparent;color:var(--text);
+    font-size:13.5px;font-weight:600;cursor:pointer;
+    transition:background-color .18s ease-out,color .18s ease-out,border-color .18s ease-out,transform .18s ease-out;
+  }
+  .btn-done:hover{background:var(--surface-2);transform:translateY(-1px)}
+  .btn-done.is-done{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+  .btn-done.is-done:hover{background:var(--primary);opacity:.92}
+
+  .doc-body{font-size:calc(15.5px * var(--fs));line-height:1.85;color:var(--text-soft)}
+  .doc-body h2,.doc-body h3,.doc-body h4{color:var(--text);font-weight:650;letter-spacing:-.01em;line-height:1.4;text-wrap:balance}
+  .doc-body h2{
+    font-size:calc(19px * var(--fs));margin:32px 0 12px;padding-left:11px;border-left:3px solid var(--primary);
+  }
+  .doc-body h3{font-size:calc(16.5px * var(--fs));margin:24px 0 10px}
+  .doc-body h4{font-size:calc(15px * var(--fs));margin:20px 0 8px}
+  .doc-body p{margin:0 0 14px;text-wrap:pretty}
+  .doc-body ul{margin:0 0 16px;padding-left:21px}
+  .doc-body li{margin:6px 0;padding-left:2px}
+  .doc-body li::marker{color:var(--primary)}
+  .doc-body strong{color:var(--text);font-weight:650}
+  .doc-body blockquote{
+    margin:0 0 16px;padding:10px 16px;border-left:3px solid var(--border-strong);
+    background:var(--bg-soft);border-radius:0 8px 8px 0;color:var(--muted);font-size:.96em;
+  }
+  .doc-body hr{border:0;border-top:1px solid var(--border);margin:28px 0}
+  .doc-body code{
+    font-family:var(--mono);font-size:.88em;background:var(--surface-2);border:1px solid var(--border);
+    border-radius:5px;padding:.1em .38em;color:var(--primary);overflow-wrap:anywhere;
+  }
+
+  /* 代码块 */
+  .code-block{margin:18px 0 22px;border:1px solid var(--code-border);border-radius:10px;overflow:hidden;background:var(--code-bg)}
+  .code-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 6px 14px;
+    background:var(--code-head);border-bottom:1px solid var(--code-border);
+    font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--code-muted);
+  }
+  .copy-btn{
+    min-height:28px;padding:3px 11px;border-radius:6px;border:1px solid var(--code-border);
+    background:transparent;color:var(--code-muted);font-size:11.5px;letter-spacing:0;cursor:pointer;
+    transition:background-color .16s ease-out,color .16s ease-out,border-color .16s ease-out;
+  }
+  .copy-btn:hover{background:var(--code-bg);color:var(--code-text);border-color:var(--code-muted)}
+  .copy-btn.is-copied{color:var(--primary);border-color:var(--primary)}
+  .code-scroll{overflow-x:auto;overflow-y:hidden;padding:12px 0}
+  .code-line{display:flex;min-width:max-content;font-family:var(--mono);font-size:calc(13px * var(--fs));line-height:1.72}
+  .code-line .ln{
+    position:sticky;left:0;z-index:1;flex:0 0 auto;min-width:42px;padding:0 12px 0 12px;text-align:right;
+    color:var(--code-ln);background:var(--code-bg);user-select:none;font-variant-numeric:tabular-nums;
+  }
+  .code-text{white-space:pre;padding-right:22px;color:var(--code-text)}
+  .tok-com{color:var(--tok-com);font-style:italic}
+  .tok-str{color:var(--tok-str)}
+  .tok-num{color:var(--tok-num)}
+  .tok-kw{color:var(--tok-kw);font-weight:600}
+  .tok-fn{color:var(--tok-fn)}
+  .tok-type{color:var(--tok-type)}
+
+  /* 上一课 / 下一课 */
+  .pager{display:flex;gap:12px;margin-top:34px;padding-top:20px;border-top:1px solid var(--border)}
+  .pager-btn{
+    flex:1;min-width:0;min-height:66px;display:flex;flex-direction:column;gap:4px;padding:11px 16px;
+    border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);
+    font-size:13px;cursor:pointer;text-align:left;
+    transition:border-color .18s ease-out,background-color .18s ease-out;
+  }
+  .pager-btn:hover:not(:disabled){border-color:var(--primary);background:var(--primary-soft)}
+  .pager-btn:disabled{opacity:.4;cursor:not-allowed}
+  .pager-btn.next{align-items:flex-end;text-align:right}
+  .pager-label{font-size:11px;color:var(--muted);letter-spacing:.04em}
+  .pager-title{max-width:100%;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:14px;line-height:1.9}
+  .empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:8px}
+
+  /* 移动端抽屉 */
+  .scrim{
+    position:fixed;inset:0;z-index:55;background:rgba(6,14,12,.46);
+    opacity:0;pointer-events:none;transition:opacity .22s ease-out;
+  }
+  .scrim.is-on{opacity:1;pointer-events:auto}
+
+  @media (max-width:900px){
+    .sidebar{
+      position:fixed;left:0;top:0;z-index:60;width:min(86vw,320px);flex-basis:auto;
+      transform:translateX(-100%);transition:transform .25s ease-out;border-right:1px solid var(--border);
+    }
+    .sidebar.is-open{transform:none;box-shadow:0 0 60px rgba(0,0,0,.35)}
+    .sidebar-close{display:inline-flex;margin-left:auto;width:44px;height:44px;align-items:center;justify-content:center;
+      border:1px solid var(--border);border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+    .menu-btn{display:inline-flex}
+    .icon-btn{width:44px;height:44px}
+    .topbar{padding:8px 12px;gap:8px}
+    .search{height:44px;padding-right:14px}
+    .search-kbd{display:none}
+    .tool-group{border-color:transparent;background:transparent;padding:0;gap:0}
+    .tool-btn{width:44px;height:44px}
+    .tool-label{display:none}
+    .doc-scroll{padding:18px 14px 60px}
+    .doc-head{padding:20px 18px 18px;border-radius:12px}
+    .head-foot{margin-top:16px}
+    .btn-done{min-height:44px;width:100%}
+    .lesson,.series-btn,.stage-btn{min-height:44px}
+    .copy-btn{min-height:44px;padding:5px 14px}
+    .pager{flex-direction:column}
+    .pager-btn{min-height:62px;width:100%}
+    .pager-btn.next{align-items:flex-start;text-align:left}
+    .doc-body h2{font-size:calc(18px * var(--fs))}
+  }
+  @media (max-width:420px){
+    .doc-summary{font-size:14px}
+    .head-top{font-size:11px}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition-duration:.01ms!important;animation-duration:.01ms!important}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ========== 目录树 ========== -->
+  <aside class="sidebar" id="sidebar" aria-label="课程目录">
+    <div class="sidebar-head">
+      <div class="brand-mark" aria-hidden="true">GD</div>
+      <div class="brand-text">
+        <div class="brand-title">Godot 拆解课</div>
+        <div class="brand-sub">一课只学一件事</div>
+      </div>
+      <button class="sidebar-close" id="sidebarClose" type="button" aria-label="关闭目录">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <nav class="tree" id="tree"></nav>
+
+    <div class="sidebar-foot">
+      <div class="ring-wrap" role="img" aria-label="已学进度">
+        <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="ring-track" cx="22" cy="22" r="18" fill="none" stroke-width="4"/>
+          <circle class="ring-fill" id="ringFill" cx="22" cy="22" r="18" fill="none" stroke-width="4"
+                  stroke-linecap="round" transform="rotate(-90 22 22)"/>
+        </svg>
+        <span class="ring-num" id="ringNum">0%</span>
+      </div>
+      <div class="foot-text">已学 <b id="doneCount">0</b> / <span id="totalCount">0</span> 课<br>进度保存在本机浏览器</div>
+    </div>
+  </aside>
+
+  <div class="scrim" id="scrim"></div>
+
+  <!-- ========== 主区域 ========== -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <input class="search" id="searchInput" type="search" autocomplete="off" spellcheck="false"
+               placeholder="搜索课号、标题、标签、正文…" aria-label="搜索课程">
+        <span class="search-kbd" aria-hidden="true">/</span>
+        <div class="search-panel" id="searchPanel" role="listbox" hidden></div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="tool-group" aria-label="字号">
+        <button class="tool-btn" id="fontMinus" type="button" aria-label="减小字号">A−</button>
+        <span class="tool-label" id="fontLabel">100%</span>
+        <button class="tool-btn" id="fontPlus" type="button" aria-label="增大字号">A+</button>
+      </div>
+
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深色模式">
+        <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      </button>
+    </header>
+
+    <main class="doc-scroll" id="docScroll">
+      <article class="doc" id="doc"></article>
+      <nav class="pager" id="pager" aria-label="课程切换"></nav>
+    </main>
+  </div>
+</div>
+
+<script src="data/courses.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var ICON_CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+  var ICON_TICK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>';
+
+  var KEY_DONE = 'gd-lite:done:v1';
+  var KEY_UI = 'gd-lite:ui:v1';
+
+  var store = {
+    get: function (key, fallback) {
+      try {
+        var raw = window.localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) { return fallback; }
+    },
+    set: function (key, value) {
+      try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    }
+  };
+
+  var courses = (Array.isArray(window.COURSES) ? window.COURSES : []).filter(function (c) {
+    return c && typeof c.id === 'string' && c.id.length;
+  });
+
+  var ui = store.get(KEY_UI, { theme: '', fs: 1, collapsed: {} });
+  ui.collapsed = ui.collapsed || {};
+  var learned = new Set(Array.isArray(store.get(KEY_DONE, [])) ? store.get(KEY_DONE, []) : []);
+
+  var currentId = null;
+  var cursor = -1;
+  var results = [];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var treeEl = $('tree');
+  var docEl = $('doc');
+  var pagerEl = $('pager');
+  var searchInput = $('searchInput');
+  var searchPanel = $('searchPanel');
+  var sidebar = $('sidebar');
+  var scrim = $('scrim');
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function pad(n) { n = Number(n) || 0; return n < 10 ? '0' + n : String(n); }
+
+  /* ================= 数据分组 ================= */
+  function buildGroups() {
+    var list = [], map = Object.create(null);
+    courses.forEach(function (c) {
+      var stageName = c.stage || '未分组';
+      var st = map[stageName];
+      if (!st) {
+        st = { name: stageName, series: Object.create(null), order: [] };
+        map[stageName] = st;
+        list.push(st);
+      }
+      var seriesName = c.series || '未分系列';
+      var se = st.series[seriesName];
+      if (!se) {
+        se = { name: seriesName, lessons: [] };
+        st.series[seriesName] = se;
+        st.order.push(se);
+      }
+      se.lessons.push(c);
+    });
+    list.forEach(function (st) {
+      st.order.forEach(function (se) {
+        se.lessons.sort(function (a, b) { return (Number(a.lesson_no) || 0) - (Number(b.lesson_no) || 0); });
+      });
+    });
+    return list;
+  }
+
+  var groups = buildGroups();
+
+  function flatten() {
+    var out = [];
+    groups.forEach(function (st) {
+      st.order.forEach(function (se) { se.lessons.forEach(function (l) { out.push(l); }); });
+    });
+    return out;
+  }
+
+  var order = flatten();
+  var byId = Object.create(null);
+  order.forEach(function (c) { byId[c.id] = c; });
+
+  /* ================= 目录树 ================= */
+  function renderTree() {
+    if (!order.length) { treeEl.innerHTML = ''; return; }
+    var html = '';
+    groups.forEach(function (st) {
+      var stageKey = 'stage:' + st.name;
+      var stageClosed = !!ui.collapsed[stageKey];
+      var stageCount = st.order.reduce(function (n, se) { return n + se.lessons.length; }, 0);
+
+      html += '<button type="button" class="stage-btn" data-toggle="' + encodeURIComponent(stageKey) + '" aria-expanded="' + (!stageClosed) + '">' +
+        ICON_CHEV.replace('class="chev"', 'class="chev' + (stageClosed ? '' : ' open') + '"') +
+        '<span class="stage-name">' + esc(st.name) + '</span>' +
+        '<span class="stage-count">' + stageCount + ' 课</span>' +
+        '</button>';
+
+      if (stageClosed) return;
+
+      st.order.forEach(function (se) {
+        var seriesKey = 'series:' + st.name + ':' + se.name;
+        var closed = !!ui.collapsed[seriesKey];
+        var doneN = se.lessons.filter(function (l) { return learned.has(l.id); }).length;
+        var pct = se.lessons.length ? Math.round(doneN / se.lessons.length * 100) : 0;
+
+        html += '<div class="series">' +
+          '<button type="button" class="series-btn" data-toggle="' + encodeURIComponent(seriesKey) + '" aria-expanded="' + (!closed) + '">' +
+            '<span class="series-top">' +
+              ICON_CHEV.replace('class="chev"', 'class="chev' + (closed ? '' : ' open') + '"') +
+              '<span class="series-name">' + esc(se.name) + '</span>' +
+              '<span class="series-count">' + doneN + '/' + se.lessons.length + '</span>' +
+            '</span>' +
+            '<span class="series-bar"><i style="width:' + pct + '%"></i></span>' +
+          '</button>';
+
+        if (!closed) {
+          html += '<div class="lesson-list">';
+          se.lessons.forEach(function (l) {
+            var active = l.id === currentId;
+            var done = learned.has(l.id);
+            html += '<a class="lesson' + (active ? ' is-active' : '') + (done && !active ? ' is-done' : '') + '"' +
+              ' href="#/' + encodeURIComponent(l.id) + '" data-id="' + esc(l.id) + '"' +
+              (active ? ' aria-current="page"' : '') + '>' +
+              '<span class="no">' + pad(l.lesson_no) + '</span>' +
+              '<span class="t">' + esc(l.title) + '</span>' +
+              (done ? '<span class="tick" aria-label="已学">' + ICON_TICK + '</span>' : '') +
+              '</a>';
+          });
+          html += '</div>';
+        }
+        html += '</div>';
+      });
+    });
+    treeEl.innerHTML = html;
+  }
+
+  /* ================= 进度 ================= */
+  function renderProgress() {
+    var existing = order.filter(function (c) { return learned.has(c.id); }).length;
+    var total = order.length;
+    var pct = total ? Math.round(existing / total * 100) : 0;
+    $('doneCount').textContent = existing;
+    $('totalCount').textContent = total;
+    $('ringNum').textContent = pct + '%';
+    $('ringFill').style.strokeDashoffset = String(113.1 * (1 - pct / 100));
+  }
+
+  /* ================= 正文渲染 ================= */
+  var KEYWORDS = ('extends class_name func var const if elif else for while match return pass break continue ' +
+    'signal onready export class and or not in is as null true false self static enum await yield tool ' +
+    'preload load').split(' ').reduce(function (m, k) { m[k] = 1; return m; }, Object.create(null));
+
+  function highlight(line) {
+    var re = /(#[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)/g;
+    var out = '', last = 0, m;
+    while ((m = re.exec(line))) {
+      out += esc(line.slice(last, m.index));
+      var cls = '', after = line.slice(re.lastIndex);
+      if (m[1]) cls = 'tok-com';
+      else if (m[2]) cls = 'tok-str';
+      else if (m[3]) cls = 'tok-num';
+      else if (m[4]) {
+        if (KEYWORDS[m[4]]) cls = 'tok-kw';
+        else if (/^\s*\(/.test(after)) cls = 'tok-fn';
+        else if (/^[A-Z]/.test(m[4])) cls = 'tok-type';
+      }
+      out += cls ? '<span class="' + cls + '">' + esc(m[0]) + '</span>' : esc(m[0]);
+      last = re.lastIndex;
+    }
+    return out + esc(line.slice(last));
+  }
+
+  function inline(text) {
+    var s = esc(text);
+    s = s.replace(/`([^`]+)`/g, function (_, code) { return '<code>' + code + '</code>'; });
+    s = s.replace(/\*\*([^*]+)\*\*/g, function (_, bold) { return '<strong>' + bold + '</strong>'; });
+    return s;
+  }
+
+  function codeBlock(code, lang) {
+    var lines = code.split('\n');
+    var body = lines.map(function (line, i) {
+      return '<div class="code-line"><span class="ln">' + (i + 1) + '</span>' +
+        '<span class="code-text">' + (line ? highlight(line) : ' ') + '</span></div>';
+    }).join('');
+    var label = (lang || 'code').trim().toLowerCase();
+    return '<div class="code-block">' +
+      '<div class="code-head"><span>' + esc(label) + '</span>' +
+      '<button type="button" class="copy-btn" data-code="' + encodeURIComponent(code) + '">复制</button></div>' +
+      '<div class="code-scroll">' + body + '</div>' +
+      '</div>';
+  }
+
+  function renderBody(text) {
+    var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    var html = '', para = [], listType = null, i = 0;
+
+    function closeList() {
+      if (listType) { html += listType === 'ul' ? '</ul>' : '</ol>'; listType = null; }
+    }
+    function flushPara() {
+      if (para.length) { html += '<p>' + inline(para.join(' ')) + '</p>'; para = []; }
+    }
+
+    while (i < lines.length) {
+      var line = lines[i];
+
+      if (/^\s*```/.test(line)) {
+        flushPara(); closeList();
+        var lang = line.replace(/^\s*```/, '').trim();
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        i++;
+        html += codeBlock(buf.join('\n'), lang);
+        continue;
+      }
+
+      if (!line.trim()) { flushPara(); closeList(); i++; continue; }
+
+      var h = line.match(/^(#{1,4})\s+(.*)$/);
+      if (h) {
+        flushPara(); closeList();
+        var level = h[1].length === 1 ? 2 : Math.min(h[1].length, 4);
+        html += '<h' + level + '>' + inline(h[2].trim()) + '</h' + level + '>';
+        i++;
+        continue;
+      }
+
+      if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+        flushPara(); closeList(); html += '<hr>'; i++; continue;
+      }
+
+      var quote = line.match(/^\s*>\s?(.*)$/);
+      if (quote) {
+        flushPara(); closeList();
+        var qbuf = [quote[1]];
+        i++;
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) { qbuf.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        html += '<blockquote>' + inline(qbuf.join(' ')) + '</blockquote>';
+        continue;
+      }
+
+      var ul = line.match(/^\s*[-*]\s+(.*)$/);
+      if (ul) {
+        flushPara();
+        if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
+        html += '<li>' + inline(ul[1].trim()) + '</li>';
+        i++;
+        continue;
+      }
+
+      var ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+      if (ol) {
+        flushPara();
+        if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+        html += '<li>' + inline(ol[1].trim()) + '</li>';
+        i++;
+        continue;
+      }
+
+      closeList();
+      para.push(line.trim());
+      i++;
+    }
+
+    flushPara(); closeList();
+    return html || '<p class="empty">本课暂无正文。</p>';
+  }
+
+  /* ================= 课程页 ================= */
+  function renderDoc(course) {
+    var done = learned.has(course.id);
+    var tags = Array.isArray(course.tags) ? course.tags : [];
+    var head =
+      '<header class="doc-head">' +
+        '<div class="head-top">' +
+          (course.category ? '<span class="chip">' + esc(course.category) + '</span>' : '') +
+          '<span class="head-no">第 ' + pad(course.lesson_no) + ' 课</span>' +
+          (course.series ? '<span class="head-dot"></span><span class="head-series">' + esc(course.series) + '</span>' : '') +
+        '</div>' +
+        '<h1 class="doc-title">' + esc(course.title) + '</h1>' +
+        (course.summary ? '<p class="doc-summary">' + esc(course.summary) + '</p>' : '') +
+        '<div class="head-foot">' +
+          '<div class="tags">' + tags.map(function (t) { return '<span class="tag">#' + esc(t) + '</span>'; }).join('') + '</div>' +
+          '<div class="head-actions">' +
+            (course.updated ? '<span class="upd">更新 ' + esc(course.updated) + '</span>' : '') +
+            '<button type="button" class="btn-done' + (done ? ' is-done' : '') + '" id="doneBtn" aria-pressed="' + done + '">' +
+              (done ? ICON_TICK + ' 已学' : '标记为已学') +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+      '</header>';
+
+    docEl.innerHTML = head + '<div class="doc-body">' + renderBody(course.content) + '</div>';
+    document.title = course.title + ' · Godot 拆解课';
+
+    var doneBtn = $('doneBtn');
+    if (doneBtn) {
+      doneBtn.addEventListener('click', function () { toggleDone(course.id); });
+    }
+  }
+
+  function renderPager() {
+    var idx = order.findIndex(function (c) { return c.id === currentId; });
+    var prev = idx > 0 ? order[idx - 1] : null;
+    var next = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : null;
+
+    pagerEl.innerHTML =
+      '<button type="button" class="pager-btn prev" id="prevBtn"' + (prev ? '' : ' disabled') + '>' +
+        '<span class="pager-label">上一课</span>' +
+        '<span class="pager-title">' + (prev ? esc(prev.title) : '已经是第一课') + '</span>' +
+      '</button>' +
+      '<button type="button" class="pager-btn next" id="nextBtn"' + (next ? '' : ' disabled') + '>' +
+        '<span class="pager-label">下一课</span>' +
+        '<span class="pager-title">' + (next ? esc(next.title) : '已经是最后一课') + '</span>' +
+      '</button>';
+
+    var prevBtn = $('prevBtn'), nextBtn = $('nextBtn');
+    if (prev) prevBtn.addEventListener('click', function () { go(prev.id); });
+    if (next) nextBtn.addEventListener('click', function () { go(next.id); });
+  }
+
+  function renderEmpty() {
+    docEl.innerHTML = '<div class="empty"><strong>还没有课程数据</strong>' +
+      '课程数据还没加载出来。</div>';
+    pagerEl.innerHTML = '';
+    document.title = 'Godot 拆解课 · 离线课程平台';
+  }
+
+  /* ================= 状态与路由 ================= */
+  function toggleDone(id) {
+    if (learned.has(id)) learned.delete(id); else learned.add(id);
+    store.set(KEY_DONE, Array.from(learned));
+    var course = byId[id];
+    if (course && currentId === id) renderDoc(course);
+    renderTree();
+    renderProgress();
+  }
+
+  function go(id) {
+    var target = byId[id] ? id : (order[0] ? order[0].id : null);
+    if (!target) return;
+    applyRoute(target);
+    var want = '#/' + encodeURIComponent(target);
+    if (location.hash !== want) {
+      try { location.hash = want; } catch (e) {}
+    }
+  }
+
+  function applyRoute(id) {
+    if (!byId[id]) { id = order[0] ? order[0].id : null; }
+    if (!id) { renderEmpty(); return; }
+    currentId = id;
+    renderDoc(byId[id]);
+    renderPager();
+    renderTree();
+    renderProgress();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function routeFromHash() {
+    var raw = location.hash.replace(/^#\/?/, '');
+    var id = '';
+    try { id = decodeURIComponent(raw); } catch (e) { id = raw; }
+    applyRoute(id);
+  }
+
+  /* ================= 搜索 ================= */
+  function markMatch(text, query) {
+    if (!query) return esc(text);
+    var source = String(text);
+    var lower = source.toLowerCase();
+    var q = query.toLowerCase();
+    var out = '', from = 0, at = lower.indexOf(q);
+    while (at !== -1) {
+      out += esc(source.slice(from, at)) + '<mark>' + esc(source.slice(at, at + q.length)) + '</mark>';
+      from = at + q.length;
+      at = lower.indexOf(q, from);
+    }
+    return out + esc(source.slice(from));
+  }
+
+  function search(query) {
+    var q = query.trim().toLowerCase();
+    if (!q) { hideSearch(); return; }
+    results = order.map(function (c) {
+      var title = String(c.title || '');
+      var summary = String(c.summary || '');
+      var body = String(c.content || '');
+      var tags = (Array.isArray(c.tags) ? c.tags : []).join(' ');
+      var hay = [c.id, c.lesson_no, title, summary, tags, c.series, c.category].join(' ').toLowerCase();
+      var score = -1;
+      if (title.toLowerCase().indexOf(q) !== -1) score = 0;
+      else if (hay.indexOf(q) !== -1) score = 1;
+      else if (body.toLowerCase().indexOf(q) !== -1) score = 2;
+      return { c: c, score: score };
+    }).filter(function (r) { return r.score >= 0; })
+      .sort(function (a, b) { return a.score - b.score; })
+      .slice(0, 12)
+      .map(function (r) { return r.c; });
+
+    cursor = -1;
+    if (!results.length) {
+      searchPanel.innerHTML = '<div class="sr-empty">没有匹配的课程</div>';
+      searchPanel.hidden = false;
+      return;
+    }
+    searchPanel.innerHTML = results.map(function (c, i) {
+      var body = String(c.content || '');
+      var bodyAt = body.toLowerCase().indexOf(q);
+      var snippet = '';
+      if (bodyAt !== -1) {
+        var start = Math.max(0, bodyAt - 18);
+        var raw = (start > 0 ? '…' : '') + body.slice(start, bodyAt + q.length + 34);
+        snippet = '<div class="sr-meta">正文：' + markMatch(raw, query.trim()).replace(/\s+/g, ' ') + '</div>';
+      }
+      return '<button type="button" class="sr-item" role="option" data-index="' + i + '" data-id="' + esc(c.id) + '">' +
+        '<span class="sr-title"><span class="sr-id">' + esc(c.id) + '</span>' + markMatch(c.title, query.trim()) + '</span>' +
+        (snippet || '<div class="sr-meta">' + esc(c.series || '') + ' · 第 ' + pad(c.lesson_no) + ' 课</div>') +
+        '</button>';
+    }).join('');
+    searchPanel.hidden = false;
+  }
+
+  function hideSearch() {
+    searchPanel.hidden = true;
+    searchPanel.innerHTML = '';
+    cursor = -1;
+    results = [];
+  }
+
+  function moveCursor(delta) {
+    if (!results.length) return;
+    cursor = (cursor + delta + results.length) % results.length;
+    Array.prototype.forEach.call(searchPanel.querySelectorAll('.sr-item'), function (el, i) {
+      el.classList.toggle('is-cursor', i === cursor);
+      if (i === cursor) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  /* ================= 偏好 ================= */
+  function applyTheme(theme) {
+    var mode = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', mode);
+    $('themeBtn').setAttribute('aria-label', mode === 'dark' ? '切换浅色模式' : '切换深色模式');
+    $('themeIcon').innerHTML = mode === 'dark'
+      ? '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>'
+      : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>';
+    ui.theme = mode;
+    store.set(KEY_UI, ui);
+  }
+
+  function applyFont(fs) {
+    var value = Math.min(1.35, Math.max(0.88, Number(fs) || 1));
+    document.documentElement.style.setProperty('--fs', String(value.toFixed(2)));
+    $('fontLabel').textContent = Math.round(value * 100) + '%';
+    $('fontMinus').disabled = value <= 0.88;
+    $('fontPlus').disabled = value >= 1.35;
+    ui.fs = value;
+    store.set(KEY_UI, ui);
+  }
+
+  /* ================= 抽屉 ================= */
+  var isMobile = function () { return window.matchMedia('(max-width: 900px)').matches; };
+  function openDrawer() {
+    sidebar.classList.add('is-open');
+    scrim.classList.add('is-on');
+  }
+  function closeDrawer() {
+    sidebar.classList.remove('is-open');
+    scrim.classList.remove('is-on');
+  }
+
+  /* ================= 事件 ================= */
+  treeEl.addEventListener('click', function (e) {
+    var toggle = e.target.closest('[data-toggle]');
+    if (toggle) {
+      e.preventDefault();
+      var key = decodeURIComponent(toggle.getAttribute('data-toggle'));
+      ui.collapsed[key] = !ui.collapsed[key];
+      store.set(KEY_UI, ui);
+      renderTree();
+      return;
+    }
+    var lesson = e.target.closest('.lesson');
+    if (lesson) {
+      e.preventDefault();
+      if (isMobile()) closeDrawer();
+      go(lesson.getAttribute('data-id'));
+    }
+  });
+
+  docEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('.copy-btn');
+    if (!btn) return;
+    var code = decodeURIComponent(btn.getAttribute('data-code') || '');
+    var done = function () {
+      btn.textContent = '已复制';
+      btn.classList.add('is-copied');
+      setTimeout(function () {
+        btn.textContent = '复制';
+        btn.classList.remove('is-copied');
+      }, 1400);
+    };
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = code;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (err) { btn.textContent = '复制失败'; }
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(done, fallback);
+    } else {
+      fallback();
+    }
+  });
+
+  searchInput.addEventListener('input', function () { search(searchInput.value); });
+  searchInput.addEventListener('focus', function () {
+    if (searchInput.value.trim()) search(searchInput.value);
+  });
+  searchInput.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); moveCursor(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveCursor(-1); }
+    else if (e.key === 'Enter') {
+      var pick = results[cursor] || results[0];
+      if (pick) { e.preventDefault(); go(pick.id); hideSearch(); searchInput.value = ''; searchInput.blur(); }
+    } else if (e.key === 'Escape') { hideSearch(); searchInput.blur(); }
+  });
+
+  searchPanel.addEventListener('click', function (e) {
+    var btn = e.target.closest('.sr-item');
+    if (!btn) return;
+    go(btn.getAttribute('data-id'));
+    hideSearch();
+    searchInput.value = '';
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.search-wrap')) hideSearch();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+    if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      searchInput.focus();
+    } else if (e.key === 'Escape' && isMobile()) {
+      closeDrawer();
+    }
+  });
+
+  $('themeBtn').addEventListener('click', function () {
+    applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+  $('fontMinus').addEventListener('click', function () { applyFont((Number(ui.fs) || 1) - 0.06); });
+  $('fontPlus').addEventListener('click', function () { applyFont((Number(ui.fs) || 1) + 0.06); });
+  $('menuBtn').addEventListener('click', openDrawer);
+  $('sidebarClose').addEventListener('click', closeDrawer);
+  scrim.addEventListener('click', closeDrawer);
+
+  window.addEventListener('hashchange', routeFromHash);
+  window.addEventListener('resize', function () {
+    if (!isMobile()) closeDrawer();
+  });
+
+  /* ================= 启动 ================= */
+  var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  applyTheme(ui.theme || (prefersDark ? 'dark' : 'light'));
+  applyFont(ui.fs || 1);
+
+  if (!order.length) {
+    renderEmpty();
+    renderProgress();
+  } else {
+    routeFromHash();
+    if (!location.hash) {
+      try { location.hash = '#/' + encodeURIComponent(order[0].id); } catch (e) {}
+    }
+  }
+})();
+</script>
+</body>
+</html>
